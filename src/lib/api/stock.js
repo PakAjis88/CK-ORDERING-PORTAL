@@ -6,6 +6,14 @@ export async function isStockWindowOpen() {
   return data
 }
 
+// The month being reported right now, e.g. '2026-11' on 2 Dec 2026 (the window stays open until the
+// end of the 4th for the previous month), otherwise this month. Decided by the database.
+export async function getStockReportMonth() {
+  const { data, error } = await supabase.rpc('stock_report_month')
+  if (error) throw error
+  return data
+}
+
 export async function setStockWindowOverride(enabled) {
   const { error } = await supabase.rpc('set_stock_window_override', { p_enabled: enabled })
   if (error) throw error

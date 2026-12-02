@@ -1,14 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useT } from '../../lib/i18n'
 import { monthKey, monthLabel, fmtDate, todayISO } from '../../lib/format'
-import { listStockReports, isStockWindowOpen, setStockWindowOverride, reopenStockReport, submitStockReportForOutlet } from '../../lib/api/stock'
+import { listStockReports, isStockWindowOpen, setStockWindowOverride, reopenStockReport, submitStockReportForOutlet, getStockReportMonth } from '../../lib/api/stock'
 import { downloadCsv } from '../../lib/csv'
 import { Select, Stat, Empty } from '../../components/ui'
 import StockReportForm from '../../components/StockReportForm'
 
 export default function StockTracker({ outlets, products }) {
   const { t } = useT()
-  const [month, setMonth] = useState(monthKey(todayISO()))
+  // starts on the month being reported right now (on the 1st-4th that is still last month)
+  const [month, setMonth] = useState('')
+  const [reportMonth, setReportMonth] = useState('')
+  useEffect(() => {
+    getStockReportMonth()
+      .catch(() => monthKey(todayISO()))
+      .then((m) => { setReportMonth(m); setMonth(m) })
+  }, [])
   const [submitted, setSubmitted] = useState([])
   const [open, setOpen] = useState(null)
   const [windowOpen, setWindowOpen] = useState(null)
@@ -19,9 +26,15 @@ export default function StockTracker({ outlets, products }) {
   const [entryRows, setEntryRows] = useState({})
   const [submitting, setSubmitting] = useState(false)
 
-  const months = useMemo(() => { const s = new Set(submitted.map((x) => x.report_month)); s.add(monthKey(todayISO())); return [...s].sort().reverse() }, [submitted])
+  const months = useMemo(() => {
+    const s = new Set(submitted.map((x) => x.report_month))
+    s.add(monthKey(todayISO()))
+    if (reportMonth) s.add(reportMonth)
+    return [...s].sort().reverse()
+  }, [submitted, reportMonth])
 
   const refresh = () => {
+    if (!month) return
     listStockReports(month).then(setSubmitted)
     isStockWindowOpen().then(setWindowOpen)
   }
@@ -98,7 +111,7 @@ export default function StockTracker({ outlets, products }) {
         <div>
           <div className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">{t('submittedN', { n: submitted.length })}</div>
           <div className="space-y-2">
-            {submitted.length === 0 && <Empty>{t('noSubs', { month: monthLabel(month) })}</Empty>}
+            {submitted.length === 0 && <Empty>{t('noSubs', { month: month ? monthLabel(month) : '…' })}</Empty>}
             {submitted.map((s) => (
               <div key={s.id} className="bg-white border border-slate-200 rounded-xl">
                 <button onClick={() => setOpen(open === s.id ? null : s.id)} className="w-full flex items-center justify-between px-4 py-3 text-left">

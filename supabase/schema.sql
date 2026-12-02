@@ -773,10 +773,24 @@ grant execute on function remove_buffer_batch(uuid) to authenticated;
 -- that is (28/29/30/31) — date arithmetic instead of a hardcoded upper
 -- bound like `between 20 and 30`, which wrongly excluded the 31st in
 -- every 31-day month.
+create or replace function stock_report_month()
+returns text
+language sql stable security definer set search_path = public as $$
+  select case
+    when extract(day from kl_today()) <= 4
+      then to_char((date_trunc('month', kl_today()) - interval '1 month')::date, 'YYYY-MM')
+    else to_char(kl_today(), 'YYYY-MM')
+  end;
+$$;
+grant execute on function stock_report_month() to authenticated;
+
+-- Open from the 20th of a month until the END of the 4th of the next month (Malaysia time):
+-- days 20..end = this month, days 1..4 = the previous month, days 5..19 closed.
 create or replace function is_stock_window_open()
 returns boolean
 language sql stable security definer set search_path = public as $$
-  select (current_date >= date_trunc('month', current_date)::date + 19)
+  select extract(day from kl_today()) >= 20
+    or extract(day from kl_today()) <= 4
     or coalesce(
          (select (value->>'enabled')::boolean from app_settings where key = 'stock_window_override'),
          false
@@ -808,7 +822,7 @@ returns stock_reports
 language plpgsql security definer set search_path = public as $$
 declare
   v_outlet_id uuid := my_outlet_id();
-  v_month char(7) := to_char(current_date, 'YYYY-MM');
+  v_month char(7) := stock_report_month();
   v_report stock_reports;
   v_line jsonb;
 begin

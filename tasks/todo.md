@@ -190,3 +190,27 @@ Approved plan: delivery staff's ordinary deliveries fill the free Batch 1 / Batc
 - **Checked:** 11 hand-worked layout cases; live Cashew line from the screenshot now reads Batch 1 = 3 / 13 Nov 2026 / exp 10 Aug 2027 (staf, locked); a real order sheet rendered as an image; on a disposable order, Save with untouched boxes leaves the staff batch unchanged and an operator follow-up goes to Batch 2 (5 checks), test data removed.
 - **Notes:** staff corrections made in the Deliveries tab appear on next load; the boxes are locked by design so the photo and history stay correct.
 
+
+---
+
+# Todo — Stock report window: reopen November, then open 20th to the 4th of the next month (2026-12-02)
+
+Approved plan: on days 1-4 the window is open for the PREVIOUS month (so November reopens now), day 20 to month end open for the current month, days 5-19 closed; Malaysia time; open all through the 4th. New `stock_report_month()`; `is_stock_window_open()` and `submit_stock_report()` updated; outlet and operator screens follow the reporting month. Plan file: `.claude/plans/should-we-disable-the-radiant-dragonfly.md`.
+
+## Steps
+- [x] W1. Checklist
+- [x] W2. Read-only look at live stock_reports (who already submitted November)
+- [x] W3. `supabase/stock_window_4th_setup.sql` + `rollback_stock_window_4th.sql`; schema.sql mirror
+- [x] W4. Front-end: `stock.js`, `StockReport.jsx`, `StockTracker.jsx`, i18n; lint + build
+- [x] W5. Rule check over sample dates
+- [x] W6. USER runs the SQL (November reopens at this moment)
+- [x] W7. Live tests on sandbox outlet MBG034 + operator; clean up
+- [x] W8. Committed and pushed 2026-12-02 (SQL was already run)
+
+## Review (W)
+
+- **What changed:** the monthly stock report window is now open from the 20th of a month until the END of the 4th of the next month (Malaysia time). Days 1-4 report the PREVIOUS month (this reopened November on 2 Dec), days 20-end report this month, days 5-19 closed. The operator force-open override is unchanged. New database function stock_report_month(); is_stock_window_open() and submit_stock_report() updated; outlet Laporan Stok and operator Stock Tracker open on the reporting month; the closed-window text was updated (English and Malay).
+- **Database:** stock_window_4th_setup.sql run 2026-12-02 (the user first ran the rollback file by mistake; caught by a live read-only check, then the right file was run); rollback_stock_window_4th.sql kept; schema.sql mirror updated.
+- **Checked:** rule over 27 chosen dates plus every day of 2027 (month and year boundaries, 28/29/30/31-day months); 13 live checks on sandbox outlet MBG034 (open today, filed under 2026-11 not December, second submit refused, operator reopen and resubmit, tracker lists it, override works, nothing filed under December); test data removed, other outlets untouched.
+- **Notes:** on the 1st-4th the current calendar month shows as history in the picker while the previous month is the open one (intended). Reports already submitted stay locked. Until the front-end was pushed the old screen labelled the month as December although the database filed the report under November.
+

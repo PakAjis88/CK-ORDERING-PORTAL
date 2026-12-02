@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useT } from '../../lib/i18n'
 import { useAuth } from '../../lib/AuthContext'
 import { monthKey, monthLabel, todayISO, fmtDate } from '../../lib/format'
-import { isStockWindowOpen, getMyStockReport, submitStockReport } from '../../lib/api/stock'
+import { isStockWindowOpen, getMyStockReport, submitStockReport, getStockReportMonth } from '../../lib/api/stock'
 import StockReportForm from '../../components/StockReportForm'
 import { Select } from '../../components/ui'
 
@@ -21,9 +21,18 @@ const monthOptions = () => {
 export default function StockReport({ products }) {
   const { t } = useT()
   const { profile } = useAuth()
-  const currentMonth = monthKey(todayISO())
-  const [viewMonth, setViewMonth] = useState(currentMonth)
+  // The month being reported right now, decided by the database: on the 1st-4th it is still LAST month
+  // (the window stays open until the end of the 4th); otherwise this month.
+  const [currentMonth, setCurrentMonth] = useState(null)
+  const [viewMonth, setViewMonth] = useState(null)
   const isCurrentMonth = viewMonth === currentMonth
+
+  useEffect(() => {
+    getStockReportMonth()
+      .catch(() => monthKey(todayISO()))
+      .then((m) => { setCurrentMonth(m); setViewMonth(m) })
+  }, [])
+
   const draftKey = `stock-draft-${profile.outlet_id}-${currentMonth}`
   const [windowOpen, setWindowOpen] = useState(null)
   const [existing, setExisting] = useState(null)
@@ -32,6 +41,7 @@ export default function StockReport({ products }) {
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
+    if (!viewMonth) return undefined
     let cancelled = false
     setLoaded(false)
     setRows(blankRows(products))
@@ -86,6 +96,8 @@ export default function StockReport({ products }) {
       setSaving(false)
     }
   }
+
+  if (!viewMonth) return <div className="text-sm text-slate-400 py-8 text-center">…</div> // waiting for the reporting month
 
   const locked = isCurrentMonth && windowOpen === true && !!existing
   const editable = isCurrentMonth && windowOpen === true && !existing
