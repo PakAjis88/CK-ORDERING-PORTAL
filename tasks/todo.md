@@ -1,3 +1,38 @@
+# Todo — Paste WhatsApp stock text into the stock report form (2026-12-02)
+
+Outlet or operator pastes the outlet's WhatsApp "BALANCE STOCK dan TARIKH EXPIRED" message; the form prefills (cartons -> units, dates -> dd/mm/yy); the user reviews and presses Submit manually. Nothing is ever submitted automatically.
+
+Decisions already made by the user: available to BOTH operator (manual entry modal) and outlet (own stock report). Missing Funfruits expiry = warn only, never block.
+
+## Design (minimal)
+- One shared component, since both screens already use `StockReportForm.jsx`: add a "Paste WhatsApp text" button there + a review modal. Parents (`StockReport.jsx`, `StockTracker.jsx`) only pass one new prop to bulk-fill rows.
+- Parser = pure functions in new `src/lib/stockPaste.js` (no backend, no API key, no cost, instant). The message is a fixed template, so rules + alias matching should cover it. Matching runs against the LIVE product list (names in the DB differ from `seed_catalogue.sql`, e.g. Cashew is 30G live vs 40G in the seed).
+- Rules: line number + name + ":" + rest. "habis" / "tidak ada" = 0. "Nctn" / "N ctn" / "(N tong)" = N x `units_per_carton`. Plain "N pack/btl/unit" = N units. Dates d/m/yy, d/m/yyyy, d-m-yy -> same ISO format `ExpiryDateInput` uses (must pass `isValidExpiry`, max year 2030). Section header "Isi Balance Stock Sahaja" marks the Funfruits block. Everything goes in Batch 1; Batch 2 stays empty.
+- Review modal BEFORE filling: table of pasted line -> matched product -> units -> expiry, with status per line. Lists lines that matched nothing (e.g. Dried Red Dragon, empty tongs), form products the text never mentioned, and warnings: Funfruits qty with no expiry (warn only), expiry already past, size mismatch (24L vs 20L), outlet name in text not matching this outlet. "Fill form" copies values into the form; the form's own validation and Submit are unchanged.
+- If the form already has values, ask before overwriting.
+- Aliases (e.g. "Nuttybites Roasted Cashew Nut" -> Cashew) start as a small list in `stockPaste.js`. Later option: a DB table so operators can add aliases without a deploy (needs SQL the user runs).
+- Optional Phase 2 (NOT in this plan unless approved): Claude fallback for lines the rules can't match, via a Supabase Edge Function like `create-user` (this repo uses Supabase edge functions deployed by hand, not Netlify functions; needs an Anthropic key stored as a Supabase secret).
+
+## Steps
+- [x] 1. `src/lib/stockPaste.js`: parse text -> `{ outletName, entries, unmatched, ignored, noData, missing }`, match to live products, convert qty/date, produce warnings
+- [x] 2. `src/lib/stockPaste.test.js` (`npm test`): NU Sentral (the 13 rows the user verified in the portal) + 3 more real outlet messages (Aeon Shah Alam, Central i-City, Empire Subang) + edge cases. 7/7 pass
+- [x] 3. `PasteStockModal.jsx` (paste box -> review table -> Fill form); en + ms strings in `i18n.jsx`
+- [x] 4. `StockReportForm.jsx`: button + modal + new optional `applyRows` / `outletName` props (button only shows when `applyRows` is passed and the form is editable)
+- [x] 5. `StockReport.jsx` (outlet) and `StockTracker.jsx` (operator modal): pass `applyRows` and the outlet name
+- [x] 6. Lint (13 warnings before and after, none from this change) + build clean. Real portal not clickable locally (no Supabase keys here), so the actual modal component was rendered and driven in a simulated browser with a messy message: review screen, outlet-mismatch banner, replace warning and the fill patch all correct
+- [x] 7. Review section below; committed on branch `feature/paste-whatsapp-stock`. NOT pushed (push = live on Netlify), waiting for the user
+
+## Review
+
+- **What changed:** a "Paste WhatsApp text" button on the stock report form, for both outlets (own report) and operators (manual entry for an outlet). Paste -> review table -> "Fill form". The form's own validation and Submit button are untouched, so nothing is ever submitted automatically.
+- **Parser rules (`stockPaste.js`):** items matched to the live catalogue by words (Ori = Original, Chilli = Spicy, nut/roasted/size noise ignored; sizes only count half so "24L" still matches the 20L tong, with a warning). Section decides category (dry vs Funfruits); the "Tong Kosong" block is ignored. `Nctn` = N x units per carton; `pck`/`tong`/`gallon` = units; "habis"/"tidak ada" = 0. Dates: d/m/yy, d/m/yyyy, ddmmyy. A line may carry two batches (dash lines); the nearer expiry goes to Batch 1. Zero stock drops the expiry so the tracker shows "out of stock".
+- **Judgement calls to be aware of:** a bare number with no unit is read as UNITS if the outlet never writes "ctn" in the dry block (Central i-City: 150, 59...) and as CARTONS if it does (Empire Subang: "2/300727"). Both are flagged amber "No unit given" so the user checks them. A Funfruits bare number is read as cartons (the template says "(Carton)"). A year above 2030 (e.g. 10/9/37) is NOT auto-corrected: left blank and flagged red, and the form will require the user to type it for dry items.
+- **Warn only, as decided:** Funfruits with stock but no expiry. Dry items with stock but no expiry stay blocked by the existing form rule.
+- **Not done:** Claude fallback for lines the rules can't read (Phase 2, only if needed); aliases are in code, not in the database; no change to Supabase/SQL, nothing to run.
+- **Deploy:** pushing the branch / merging to main deploys to Netlify. No SQL or edge function needed.
+
+---
+
 # Todo — Penghantaran Extra (buffer stock) linked to the latest order
 
 Operator records items CK sent without an order. They knock off the outlet's outstanding quantity (latest order first, then older); only cartons beyond everything owed become extra (charged at normal price). Dashboard card counts outlets that received extra (buffer beyond orders + Dihantar Lebih). Full design: approved plan (allocation rule, `recompute_order`, `record_buffer_delivery`, `remove_buffer_batch`).

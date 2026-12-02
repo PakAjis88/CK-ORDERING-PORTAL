@@ -183,6 +183,7 @@ export default function StockTracker({ outlets, products }) {
               <StockReportForm
                 products={products} rows={entryRows} setRow={setEntryRow}
                 editable saving={submitting} onSubmit={submitEntry}
+                applyRows={(patch) => setEntryRows((r) => ({ ...r, ...patch }))} outletName={entryTarget.name}
                 submitLabel={t('manualEntrySubmit', { outlet: entryTarget.name })}
                 fixedMobileBar={false}
               />

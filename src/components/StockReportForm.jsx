@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useT, CAT_ORDER } from '../lib/i18n'
 import { Th, Td, Thumb } from './ui'
 import ExpiryDateInput, { isValidExpiry, MAX_YEAR } from './ExpiryDateInput'
+import PasteStockModal from './PasteStockModal'
 
 // Barang Kering & Kacang (category 1) must report a first expiry date when
 // there's actual stock; Funfruits (category 2) may always leave it blank,
@@ -8,8 +10,10 @@ import ExpiryDateInput, { isValidExpiry, MAX_YEAR } from './ExpiryDateInput'
 const expiryRequired = (p) => p.category === 1
 const hasStock = (r) => r?.qty !== '' && Number(r.qty) > 0
 
-export default function StockReportForm({ products, rows, setRow, editable, saving, onSubmit, submitLabel, fixedMobileBar = true }) {
+// applyRows(patch) + outletName are optional: when applyRows is given, the "Paste WhatsApp text" button appears.
+export default function StockReportForm({ products, rows, setRow, editable, saving, onSubmit, submitLabel, fixedMobileBar = true, applyRows, outletName }) {
   const { t, catName } = useT()
+  const [pasteOpen, setPasteOpen] = useState(false)
 
   const missingExpiry = products.filter((p) => expiryRequired(p) && hasStock(rows[p.id]) && !rows[p.id]?.expiry)
   const badExpiry = products.filter((p) => !isValidExpiry(rows[p.id]?.expiry) || !isValidExpiry(rows[p.id]?.expiry2))
@@ -33,6 +37,23 @@ export default function StockReportForm({ products, rows, setRow, editable, savi
 
   return (
     <div className={fixedMobileBar ? 'pb-24 lg:pb-0' : ''}>
+      {editable && applyRows && (
+        <div className="mb-3">
+          <button
+            onClick={() => setPasteOpen(true)}
+            className="text-sm bg-white border border-slate-300 hover:bg-slate-50 px-4 py-2 rounded-lg font-medium"
+          >
+            {t('pasteBtn')}
+          </button>
+        </div>
+      )}
+      {pasteOpen && (
+        <PasteStockModal
+          products={products} rows={rows} outletName={outletName}
+          onApply={(patch) => { applyRows(patch); setPasteOpen(false) }}
+          onClose={() => setPasteOpen(false)}
+        />
+      )}
       {missingExpiry.length > 0 && <div className="text-xs text-red-600 mb-3">{t('expiryRequired')}</div>}
       {badExpiry.length > 0 && <div className="text-xs text-red-600 mb-3">{t('expiryInvalid', { year: MAX_YEAR })}</div>}
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
