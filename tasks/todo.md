@@ -31,6 +31,13 @@ Decisions already made by the user: available to BOTH operator (manual entry mod
 - **Not done:** Claude fallback for lines the rules can't read (Phase 2, only if needed); aliases are in code, not in the database; no change to Supabase/SQL, nothing to run.
 - **Deploy:** pushing the branch / merging to main deploys to Netlify. No SQL or edge function needed.
 
+### Update 2026-12-02: LRT Bangsar message format (branch `fix/paste-dash-dot-dates`)
+- Supervisors write dates DAY first: dd/mm/yy. Dots and dashes work as separators too (`24.10.27`, `3-4-2027`). Never month first.
+- Date matching is stricter: the same separator twice, and not glued to more date digits, so a quantity written in front of the date (`66 / 24/10/27`, `27/ 30.07.27`, `5/10/09/27`) is no longer swallowed into the date.
+- A lone dash (`-`, `- / -`) is read as 0 (out of stock) and flagged amber. Doubled numbering (`2.2.`) and `1.Name` (no space) are accepted.
+- Anything with a real number left over after the first quantity (e.g. `1 & 1/5` gallon) keeps the first quantity (1) and is flagged "not understood" so the user decides.
+- Tests: LRT Bangsar message + date-format cases added (9/9 pass). Lint back to the 13 old warnings.
+
 ---
 
 # Todo — Penghantaran Extra (buffer stock) linked to the latest order

@@ -11,6 +11,7 @@ const WARN_KEY = {
   badDate: 'pwBadDate', pastDate: 'pwPastDate', sizeMismatch: 'pwSize', assumedCartons: 'pwAssumedCartons',
   assumedUnits: 'pwAssumedUnits', noExpiryFun: 'pwNoExpiryFun', noExpiryDry: 'pwNoExpiryDry', reordered: 'pwReordered',
   extraBatches: 'pwExtra', dupe: 'pwDupe', zeroExpiry: 'pwZeroExpiry', multiDates: 'pwMulti', noQty: 'pwNoQty',
+  dashZero: 'pwDashZero', extraText: 'pwExtraText',
 }
 // Problems the user must fix before the form will submit; everything else is only a heads-up.
 const MUST_FIX = new Set(['badDate', 'noExpiryDry', 'noQty'])

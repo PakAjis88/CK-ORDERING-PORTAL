@@ -118,6 +118,7 @@ const DICT = {
     pwExtra: '{count} more batch(es) in the message were not filled (the form has two).', pwDupe: '"{name}" is listed twice; the second one was ignored.',
     pwZeroExpiry: 'No stock, so the date {raw} was not used.', pwMulti: 'More than one date on this line; the first was used.',
     pwNoQty: 'A batch had a date but no quantity and was skipped.',
+    pwDashZero: 'A dash was read as 0 (out of stock).', pwExtraText: 'Part of this line was not understood: "{raw}". Quantity read as {qty}.',
     addProduct: 'Add product', productCode: 'Code', productName: 'Product name', unitPrice: 'Unit price (RM)', unitsPerCarton: 'Units per carton', category: 'Category',
   },
   ms: {
@@ -231,6 +232,7 @@ const DICT = {
     pwExtra: '{count} batch lagi dalam mesej tidak diisi (borang hanya ada dua).', pwDupe: '"{name}" disenaraikan dua kali; yang kedua diabaikan.',
     pwZeroExpiry: 'Tiada stok, jadi tarikh {raw} tidak digunakan.', pwMulti: 'Lebih daripada satu tarikh pada baris ini; yang pertama digunakan.',
     pwNoQty: 'Satu batch ada tarikh tetapi tiada kuantiti dan telah dilangkau.',
+    pwDashZero: 'Tanda "-" dibaca sebagai 0 (habis stock).', pwExtraText: 'Sebahagian baris ini tidak difahami: "{raw}". Kuantiti dibaca sebagai {qty}.',
     addProduct: 'Tambah produk', productCode: 'Kod', productName: 'Nama produk', unitPrice: 'Harga seunit (RM)', unitsPerCarton: 'Unit setiap karton', category: 'Kategori',
   },
 }
