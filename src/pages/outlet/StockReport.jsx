@@ -120,6 +120,7 @@ export default function StockReport({ products }) {
       <StockReportForm
         products={products} rows={rows} setRow={setRow}
         editable={editable} saving={saving} onSubmit={submit} submitLabel={t('submitStock')}
+        applyRows={(patch) => setRows((r) => ({ ...r, ...patch }))} outletName={profile.outlet?.name}
       />
     </div>
   )
