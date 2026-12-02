@@ -213,6 +213,64 @@ test('Empire Subang: ddmmyy dates, bare "2" is cartons because this outlet write
   assert.ok(kinds(EMPIRE_SUBANG, 'almond').includes('assumedCartons'))
 })
 
+const LRT_BANGSAR = `*BALANCE STOCK dan TARIKH EXPIRED*
+1.Kuah Rojak 490gm : - / -
+2.2. Serbuk Asam Boi Ori 150gm : 66 / 24.10.27
+3. Serbuk Asam Boi Pedas 120gm : 65 / 22.04.27
+4. Nuttybites Roasted Cashew Nut : 56 / 30.07.27
+5. Nuttybites Almond Nut: 45 / 30.07.27
+6. Nuttybites Pistachio Nut: 27/ 30.07.27
+7. Nuttybites Mix Nut: 30 / 30.07.27
+8. Sos Asam Boi 250gm:45 /13.01.27
+9. Dried Red Dragon 50gm: - / -
+
+*Bahagian bawah ni Isi Balance Stock Sahaja:*
+1. Serbuk Asam Boi Original Funfruits (Carton): 4 CTN
+2. Serbuk Asam Boi Pedas Funfruits (Carton): -
+3. Sweet Chilli Funfruits(Carton): 4
+4. Kuah Rojak Gallon (Carton) : 1 & 1/5
+5. Sos Asam Boi Tong 24L (Carton):-
+
+*Tong Kosong*
+6. Tong Asam Boi 20L Kosong : -
+7. Tong Kuah Rojak Kosong: -`
+
+test('LRT Bangsar: dd.mm.yy dates, dashes, "2.2." numbering, qty before date, "1 & 1/5"', () => {
+  const r = run(LRT_BANGSAR)
+  const got = toRows(r.entries)
+  assert.equal(r.bareMode, 'unit')
+  assert.deepEqual(got.kuah, row(0))                    // "- / -" = none
+  assert.deepEqual(got.ori, row(66, '2027-10-24'))      // 24.10.27 is 24 Oct 2027 (day first)
+  assert.deepEqual(got.pedas, row(65, '2027-04-22'))
+  assert.deepEqual(got.cashew, row(56, '2027-07-30'))
+  assert.deepEqual(got.almond, row(45, '2027-07-30'))
+  assert.deepEqual(got.pistachio, row(27, '2027-07-30')) // "27/ 30.07.27": 27 is the quantity
+  assert.deepEqual(got.mix, row(30, '2027-07-30'))
+  assert.deepEqual(got.sos, row(45, '2027-01-13'))
+  assert.deepEqual(got['f-ori'], row(16))
+  assert.deepEqual(got['f-pedas'], row(0))
+  assert.deepEqual(got['f-sweet'], row(16))             // bare 4 in the "(Carton)" block
+  assert.deepEqual(got['f-kuah'], row(1))               // "1 & 1/5": whole gallon only, flagged
+  assert.deepEqual(got['f-tong'], row(0))
+  assert.ok(kinds(LRT_BANGSAR, 'kuah').includes('dashZero'))
+  assert.ok(kinds(LRT_BANGSAR, 'f-kuah').includes('extraText'))
+  assert.ok(kinds(LRT_BANGSAR, 'f-sweet').includes('assumedCartons'))
+  assert.deepEqual(r.unmatched.map((u) => u.name), ['Dried Red Dragon 50gm'])
+  assert.equal(r.outletName, null)                      // no "Outlet ..." line: the name check is skipped
+  assert.equal(outletMatches(r.outletName, 'LRT Bangsar'), null)
+})
+
+test('dates are always day first, and a quantity in front of the date is not part of it', () => {
+  const one = (v) => toRows(parseStockMessage(`2. Serbuk Asam Boi Ori 150gm : ${v}`, products, { today: '2026-12-02' }).entries).ori
+  assert.deepEqual(one('66 / 24.10.27'), row(66, '2027-10-24'))
+  assert.deepEqual(one('66 / 24/10/27'), row(66, '2027-10-24'))
+  assert.deepEqual(one('66/24/10/27'), row(66, '2027-10-24'))
+  assert.deepEqual(one('5/10/09/27'), row(5, '2027-09-10'))
+  assert.deepEqual(one('7 / 03.04.27'), row(7, '2027-04-03'))   // 3 April, never 4 March
+  assert.deepEqual(one('7 / 3-4-2027'), row(7, '2027-04-03'))
+  assert.deepEqual(one('(24.10.27) 66'), row(66, '2027-10-24'))
+})
+
 test('expiry date already past is flagged', () => {
   const r = parseStockMessage('1. Kuah Rojak 490gm : 2ctn/030925', products, { today: '2026-12-02' })
   assert.ok(r.entries[0].warnings.some((w) => w.kind === 'pastDate'))

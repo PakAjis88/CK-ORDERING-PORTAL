@@ -53,20 +53,53 @@ function toIso(d, m, y, raw, maxYear) {
   return { raw, iso: ok ? `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}` : null }
 }
 
+// Dates are DAY first (dd/mm/yy), as the supervisors write them: 25/1/27, 24.10.27, 10-9-2027.
+// The same separator must be used twice, and a candidate may not run straight into more date-like
+// digits ("5/10/09/27"). That keeps a quantity written in front of the date ("66 / 24/10/27",
+// "27/ 30.07.27") from being swallowed as part of the date.
+const DATE_RE = /(\d{1,2})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{4}|\d{2})(?!\d)(?![/.-]\d)/y
+
+function extractDates(raw, maxYear) {
+  const found = []
+  let firstBad = null // date-shaped but not a real date, e.g. the typo year in 10/9/37
+  for (let i = 0; i < raw.length; i++) {
+    if (!/\d/.test(raw[i]) || (i > 0 && /\d/.test(raw[i - 1]))) continue
+    DATE_RE.lastIndex = i
+    const m = DATE_RE.exec(raw)
+    if (!m) continue
+    const d = toIso(m[1], m[3], m[4], m[0].trim(), maxYear)
+    const span = [i, i + m[0].length]
+    if (d.iso) { found.push({ d, span }); i = span[1] - 1 } else if (!firstBad) firstBad = { d, span }
+  }
+  const used = found.length ? found : (firstBad ? [firstBad] : [])
+  let rest = raw
+  ;[...used].reverse().forEach(({ span }) => { rest = `${rest.slice(0, span[0])} ${rest.slice(span[1])}` })
+  return { rest, dates: used.map((u) => u.d) }
+}
+
 // One batch string, e.g. "BALANCE STOCK/TARIKH EXPIRED (25/1/27) 10ctn" or "2ctn/030927" or "(habis)".
 function parseBatch(raw, maxYear) {
-  const dates = []
-  let s = ` ${raw} `
-  // d/m/yy, d-m-yyyy ...
-  s = s.replace(/(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{4}|\d{2})(?!\d)/g, (m, d, mo, y) => { dates.push(toIso(d, mo, y, m.trim(), maxYear)); return ' ' })
+  const ex = extractDates(` ${raw} `, maxYear)
+  const dates = ex.dates
+  let s = ex.rest
   // ddmmyy written without separators, e.g. 030927
   s = s.replace(/(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)/g, (m, d, mo, y) => { dates.push(toIso(d, mo, y, m, maxYear)); return ' ' })
   s = s.replace(/balance\s*stock|tarikh\s*expired?|\bbalance\b|\bstock\b|\bexpired?\b/gi, ' ')
   const num = s.match(/(\d+)\s*([a-z]+)?/i)
-  const qty = num ? Number(num[1]) : (ZERO_WORD.test(s) ? 0 : null)
+  // A lone dash ("-", "- / -") is how outlets write "none": read as 0 and flagged.
+  const dash = !num && !ZERO_WORD.test(s) && /-/.test(s) && !/[a-z0-9]/i.test(s)
+  const qty = num ? Number(num[1]) : (ZERO_WORD.test(s) || dash ? 0 : null)
   const word = num && num[2] ? num[2] : ''
   const unit = !num ? 'none' : !word ? 'bare' : CARTON_WORD.test(word) ? 'carton' : 'unit'
-  return { qty, unit, word, dates, hasData: qty !== null || dates.length > 0 }
+  // Anything with a real number left over after the first quantity (e.g. the "& 1/5" in "1 & 1/5") is
+  // not understood; keep the first quantity but say so, instead of silently dropping it.
+  let extra = ''
+  if (num) {
+    extra = `${s.slice(0, num.index)} ${s.slice(num.index + num[0].length)}`
+      .replace(/^[\s:/()-]+|[\s:/()-]+$/g, '').replace(/\s+/g, ' ')
+    if (!/[1-9]/.test(extra)) extra = ''
+  }
+  return { qty, unit, word, dates, dash, extra, hasData: qty !== null || dates.length > 0 }
 }
 
 /**
@@ -85,7 +118,8 @@ export function parseStockMessage(text, products, { today = '', maxYear = 2030 }
     if (!line) return
     const outlet = !items.length && !outletName && line.match(/^outlet\s+(.+)$/i)
     if (outlet) { outletName = outlet[1].trim(); return }
-    const item = line.match(/^(\d+)\s*[.)]\s*(.+)$/)
+    // "1. Name", "1.Name" and the doubled "2.2. Name" some supervisors type
+    const item = line.match(/^(\d+)\s*[.)](?:\s*\d+\s*[.)])*\s*(.+)$/)
     if (item) {
       const colon = item[2].indexOf(':')
       const name = (colon < 0 ? item[2] : item[2].slice(0, colon)).trim()
@@ -151,7 +185,9 @@ export function parseStockMessage(text, products, { today = '', maxYear = 2030 }
         units = b.qty
         warn.push({ kind: 'assumedUnits', qty: b.qty })
       }
-      if (b.unit === 'none') qtyText = ''
+      if (b.unit === 'none') qtyText = b.dash ? '-' : ''
+      if (b.dash) warn.push({ kind: 'dashZero' })
+      if (b.extra) warn.push({ kind: 'extraText', raw: b.extra, qty: b.qty })
       let expiry = ''
       let badDate = false
       if (b.dates.length > 1) warn.push({ kind: 'multiDates' })
